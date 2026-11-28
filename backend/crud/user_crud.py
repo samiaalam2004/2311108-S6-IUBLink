@@ -65,3 +65,68 @@ def update_password(user_id: int, password_hash: str) -> None:
                 (password_hash, user_id),
             )
         conn.commit()
+
+def list_users(search=None, role=None, banned=None, limit=20, offset=0):
+    conditions = []
+    params = []
+
+    if search:
+        conditions.append(
+            "(full_name ILIKE %s OR email ILIKE %s)"
+        )
+        params.extend([f"%{search}%", f"%{search}%"])
+
+    if role:
+        conditions.append("role = %s")
+        params.append(role)
+
+    if banned is not None:
+        conditions.append("is_banned = %s")
+        params.append(banned)
+
+    where = " WHERE " + " AND ".join(conditions) if conditions else ""
+
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT COUNT(*) AS total FROM users" + where,
+                params,
+            )
+            total = cur.fetchone()["total"]
+
+            cur.execute(
+                """
+                SELECT id, full_name, email, role, is_banned,
+                       ban_reason, created_at
+                FROM users
+                """
+                + where +
+                " ORDER BY created_at DESC LIMIT %s OFFSET %s",
+                params + [limit, offset],
+            )
+            users = cur.fetchall()
+
+    return {
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "users": users,
+    }
+
+
+def update_ban_status(user_id: int, is_banned: bool, reason=None):
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE users
+                SET is_banned = %s, ban_reason = %s
+                WHERE id = %s AND role = 'user'
+                RETURNING id
+                """,
+                (is_banned, reason, user_id),
+            )
+            result = cur.fetchone()
+        conn.commit()
+
+    return result is not None        

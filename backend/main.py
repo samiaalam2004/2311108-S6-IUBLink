@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from config.settings import FRONTEND_URL
 from database.connection import init_db
 from routes import auth, posts, admin, users
+from routes import groups
 
 init_db()
 
@@ -33,3 +34,4 @@ app.include_router(auth.router)
 app.include_router(posts.router)
 app.include_router(admin.router)
 app.include_router(users.router)
+app.include_router(groups.router)
